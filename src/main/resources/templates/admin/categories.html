@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Quản lý Category (CRUD &amp; Phân trang)</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h4 class="mb-0 fw-bold text-primary">
+                    <i class="fa-solid fa-layer-group me-2"></i>Quản lý Category
+                </h4>
+                <small class="text-muted">CRUD, Tìm kiếm &amp; Phân trang bằng AJAX (RESTful API &amp; GraphQL)</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <select id="apiModeSelect" class="form-select form-select-sm" style="width: auto;">
+                    <option value="rest" selected>Chế độ: RESTful API (/api/category)</option>
+                    <option value="graphql">Chế độ: GraphQL (/graphql)</option>
+                </select>
+                <button class="btn btn-success btn-sm" onclick="showCreateCategoryModal()">
+                    <i class="fa-solid fa-plus me-1"></i>Thêm Category
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <!-- Search & Page Size -->
+            <div class="row g-2 mb-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <input type="text" id="searchKeyword" class="form-control" placeholder="Tìm theo tên Category...">
+                        <button class="btn btn-primary" type="button" onclick="loadCategories(0)">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i>Tìm kiếm
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select id="pageSizeSelect" class="form-select" onchange="loadCategories(0)">
+                        <option value="5" selected>5 dòng / trang</option>
+                        <option value="10">10 dòng / trang</option>
+                        <option value="20">20 dòng / trang</option>
+                    </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small" id="categoryTotalInfo"></div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-dark">
+                    <tr>
+                        <th style="width: 80px;">ID</th>
+                        <th style="width: 100px;">Icon</th>
+                        <th>Tên Category</th>
+                        <th style="width: 160px;" class="text-center">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody id="categoryTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <nav>
+                <ul class="pagination justify-content-center mb-0" id="categoryPagination"></ul>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Create Modal -->
+    <div class="modal fade" id="createCategoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="addCategoryForm" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Thêm Category mới</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Tên Category <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="new_categoryName" name="categoryName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Upload Icon (RESTful)</label>
+                            <input type="file" class="form-control" id="new_icon" name="icon" accept="image/*">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hoặc Icon URL</label>
+                            <input type="text" class="form-control" id="new_iconUrl" name="iconUrl" placeholder="https://...">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-primary">Lưu Category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Modal -->
+    <div class="modal fade" id="updateCategoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="updateCategoryForm" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Cập nhật Category</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="edit_categoryId" name="categoryId">
+                        <div class="mb-3">
+                            <label class="form-label">Tên Category <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="edit_categoryName" name="categoryName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Upload Icon mới (nếu đổi)</label>
+                            <input type="file" class="form-control" id="edit_icon" name="icon" accept="image/*">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hoặc Icon URL</label>
+                            <input type="text" class="form-control" id="edit_iconUrl" name="iconUrl">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-warning">Cập nhật</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script>
+        let currentPage = 0;
+
+        function resolveImg(icon) {
+            if (!icon) return 'https://placehold.co/60x60?text=No+Img';
+            if (icon.startsWith('http://') || icon.startsWith('https://')) return icon;
+            return contextPath + icon;
+        }
+
+        function loadCategories(page) {
+            currentPage = page;
+            const keyword = $('#searchKeyword').val().trim();
+            const size = parseInt($('#pageSizeSelect').val(), 10);
+            const mode = $('#apiModeSelect').val();
+
+            if (mode === 'graphql') {
+                const query = `
+                    query($keyword: String, $page: Int, $size: Int) {
+                        searchCategories(keyword: $keyword, page: $page, size: $size) {
+                            content { categoryId categoryName icon }
+                            totalPages
+                            totalElements
+                            currentPage
+                        }
+                    }
+                `;
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: query, variables: { keyword: keyword, page: page, size: size } }),
+                    success: function (res) {
+                        if (res.errors) {
+                            alert(res.errors[0].message);
+                            return;
+                        }
+                        renderCategoryTable(res.data.searchCategories);
+                    }
+                });
+            } else {
+                $.getJSON(contextPath + '/api/category/search', {
+                    keyword: keyword,
+                    page: page,
+                    size: size
+                }, function (res) {
+                    const data = res.body;
+                    renderCategoryTable({
+                        content: data.content,
+                        totalPages: data.totalPages,
+                        totalElements: data.totalElements,
+                        currentPage: data.number
+                    });
+                });
+            }
+        }
+
+        function renderCategoryTable(pageData) {
+            const $tbody = $('#categoryTableBody');
+            const items = pageData.content || [];
+            $('#categoryTotalInfo').text(`Tổng: ${pageData.totalElements} mục`);
+
+            if (items.length === 0) {
+                $tbody.html('<tr><td colspan="4" class="text-center text-muted py-4">Không tìm thấy Category nào.</td></tr>');
+            } else {
+                $tbody.html(items.map(c => `
+                    <tr>
+                        <td>${c.categoryId}</td>
+                        <td><img src="${resolveImg(c.icon)}" class="thumb-img" alt="icon"></td>
+                        <td class="fw-semibold">${c.categoryName}</td>
+                        <td class="text-center">
+                            <button class="btn btn-outline-warning btn-sm me-1"
+                                    onclick="showEditCategoryModal('${c.categoryId}', '${(c.categoryName || '').replace(/'/g, "\\'")}', '${(c.icon || '').replace(/'/g, "\\'")}')">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" onclick="deleteCategory(${c.categoryId})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join(''));
+            }
+
+            renderPagination(pageData.totalPages, pageData.currentPage);
+        }
+
+        function renderPagination(totalPages, activePage) {
+            const $pg = $('#categoryPagination');
+            if (totalPages <= 1) {
+                $pg.empty();
+                return;
+            }
+            let html = `<li class="page-item ${activePage === 0 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadCategories(${activePage - 1}); return false;">&laquo;</a>
+            </li>`;
+            for (let i = 0; i < totalPages; i++) {
+                html += `<li class="page-item ${i === activePage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="loadCategories(${i}); return false;">${i + 1}</a>
+                </li>`;
+            }
+            html += `<li class="page-item ${activePage >= totalPages - 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadCategories(${activePage + 1}); return false;">&raquo;</a>
+            </li>`;
+            $pg.html(html);
+        }
+
+        function showCreateCategoryModal() {
+            $('#addCategoryForm')[0].reset();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('createCategoryModal')).show();
+        }
+
+        function showEditCategoryModal(id, name, icon) {
+            $('#updateCategoryForm')[0].reset();
+            $('#edit_categoryId').val(id);
+            $('#edit_categoryName').val(name);
+            $('#edit_iconUrl').val(icon);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('updateCategoryModal')).show();
+        }
+
+        $('#addCategoryForm').submit(function (e) {
+            e.preventDefault();
+            const mode = $('#apiModeSelect').val();
+            if (mode === 'graphql') {
+                const mutation = `
+                    mutation($input: CategoryInput!) {
+                        createCategory(input: $input) { categoryId categoryName icon }
+                    }
+                `;
+                const input = {
+                    categoryName: $('#new_categoryName').val().trim(),
+                    icon: $('#new_iconUrl').val().trim() || null
+                };
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { input: input } }),
+                    success: function (res) {
+                        if (res.errors) { alert(res.errors[0].message); return; }
+                        bootstrap.Modal.getInstance(document.getElementById('createCategoryModal')).hide();
+                        loadCategories(0);
+                    }
+                });
+            } else {
+                const formData = new FormData(this);
+                $.ajax({
+                    url: contextPath + '/api/category/addCategory',
+                    type: 'POST',
+                    data: formData,
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    success: function () {
+                        bootstrap.Modal.getInstance(document.getElementById('createCategoryModal')).hide();
+                        loadCategories(0);
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi thêm Category');
+                    }
+                });
+            }
+        });
+
+        $('#updateCategoryForm').submit(function (e) {
+            e.preventDefault();
+            const mode = $('#apiModeSelect').val();
+            const id = $('#edit_categoryId').val();
+            if (mode === 'graphql') {
+                const mutation = `
+                    mutation($id: ID!, $input: CategoryInput!) {
+                        updateCategory(id: $id, input: $input) { categoryId categoryName icon }
+                    }
+                `;
+                const input = {
+                    categoryName: $('#edit_categoryName').val().trim(),
+                    icon: $('#edit_iconUrl').val().trim() || null
+                };
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { id: id, input: input } }),
+                    success: function (res) {
+                        if (res.errors) { alert(res.errors[0].message); return; }
+                        bootstrap.Modal.getInstance(document.getElementById('updateCategoryModal')).hide();
+                        loadCategories(currentPage);
+                    }
+                });
+            } else {
+                const formData = new FormData(this);
+                $.ajax({
+                    url: contextPath + '/api/category/updateCategory',
+                    type: 'PUT',
+                    data: formData,
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    success: function () {
+                        bootstrap.Modal.getInstance(document.getElementById('updateCategoryModal')).hide();
+                        loadCategories(currentPage);
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi cập nhật Category');
+                    }
+                });
+            }
+        });
+
+        function deleteCategory(id) {
+            if (!confirm('Bạn có chắc chắn muốn xóa Category ID ' + id + '?')) return;
+            const mode = $('#apiModeSelect').val();
+            if (mode === 'graphql') {
+                const mutation = `mutation($id: ID!) { deleteCategory(id: $id) }`;
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { id: id } }),
+                    success: function () { loadCategories(currentPage); }
+                });
+            } else {
+                $.ajax({
+                    url: contextPath + '/api/category/deleteCategory?categoryId=' + id,
+                    type: 'DELETE',
+                    success: function () { loadCategories(currentPage); },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi xóa Category');
+                    }
+                });
+            }
+        }
+
+        $(document).ready(function () {
+            $('#apiModeSelect').change(function () { loadCategories(0); });
+            $('#searchKeyword').keypress(function (e) {
+                if (e.which === 13) loadCategories(0);
+            });
+            loadCategories(0);
+        });
+    </script>
+</th:block>
+</body>
+</html>
