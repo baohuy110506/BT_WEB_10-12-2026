@@ -2,8 +2,10 @@ package vn.iotstar.config;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import vn.iotstar.entity.Account;
 import vn.iotstar.entity.Category;
 import vn.iotstar.entity.Product;
+import vn.iotstar.repository.AccountRepository;
 import vn.iotstar.repository.CategoryRepository;
 import vn.iotstar.repository.ProductRepository;
 
@@ -15,10 +17,14 @@ public class DataInitializer implements CommandLineRunner {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final AccountRepository accountRepository;
 
-    public DataInitializer(CategoryRepository categoryRepository, ProductRepository productRepository) {
+    public DataInitializer(CategoryRepository categoryRepository,
+                           ProductRepository productRepository,
+                           AccountRepository accountRepository) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Override
@@ -77,6 +83,13 @@ public class DataInitializer implements CommandLineRunner {
         );
 
         productRepository.saveAll(products);
+
+        if (accountRepository.count() == 0) {
+            Account a1 = createAccount("admin@hcmute.edu.vn", "Nguyễn Hữu Trung", "https://cdn-icons-png.flaticon.com/512/3135/3135715.png", "TP. Hồ Chí Minh", "123456");
+            Account a2 = createAccount("baohuy@hcmute.edu.vn", "Bảo Huy", "https://cdn-icons-png.flaticon.com/512/3135/3135715.png", "Thủ Đức, TP.HCM", "123456");
+            Account a3 = createAccount("user01@gmail.com", "Trần Minh Anh", "https://cdn-icons-png.flaticon.com/512/3135/3135789.png", "Quận 1, TP.HCM", "123456");
+            accountRepository.saveAll(List.of(a1, a2, a3));
+        }
     }
 
     private Category createCategory(String name, String icon) {
@@ -99,5 +112,15 @@ public class DataInitializer implements CommandLineRunner {
         p.setCreateDate(date);
         p.setCategory(category);
         return p;
+    }
+
+    private Account createAccount(String email, String fullName, String images, String address, String password) {
+        Account a = new Account();
+        a.setEmail(email);
+        a.setFullName(fullName);
+        a.setImages(images);
+        a.setAddress(address);
+        a.setPassword(password);
+        return a;
     }
 }

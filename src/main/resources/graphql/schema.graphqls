@@ -34,6 +34,22 @@ type ProductPage {
     pageSize: Int!
 }
 
+type Account {
+    id: ID!
+    email: String!
+    fullName: String!
+    images: String
+    address: String
+}
+
+type AccountPage {
+    content: [Account]!
+    totalPages: Int!
+    totalElements: Int!
+    currentPage: Int!
+    pageSize: Int!
+}
+
 input CategoryInput {
     categoryName: String!
     icon: String
@@ -50,6 +66,14 @@ input ProductInput {
     categoryId: ID!
 }
 
+input AccountInput {
+    email: String!
+    fullName: String!
+    images: String
+    address: String
+    password: String
+}
+
 type Query {
     categories: [Category]
     categoryById(id: ID!): Category
@@ -60,6 +84,11 @@ type Query {
     productsOrderByPriceAsc: [Product]
     productsByCategory(categoryId: ID!): [Product]
     searchProducts(keyword: String, categoryId: ID, page: Int, size: Int, sortDir: String): ProductPage
+
+    accounts: [Account]
+    accountById(id: ID!): Account
+    accountsByFullName(fullName: String!): [Account]
+    searchAccounts(keyword: String, page: Int, size: Int): AccountPage
 }
 
 type Mutation {
@@ -70,4 +99,8 @@ type Mutation {
     createProduct(input: ProductInput!): Product
     updateProduct(id: ID!, input: ProductInput!): Product
     deleteProduct(id: ID!): Boolean
+
+    createAccount(input: AccountInput!): Account
+    updateAccount(id: ID!, input: AccountInput!): Account
+    deleteAccountById(id: ID!): Boolean
 }

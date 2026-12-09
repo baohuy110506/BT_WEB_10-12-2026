@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Quản lý Account (CRUD &amp; Phân trang)</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h4 class="mb-0 fw-bold text-primary">
+                    <i class="fa-solid fa-users me-2"></i>Quản lý Account
+                </h4>
+                <small class="text-muted">CRUD, Tìm kiếm &amp; Phân trang bằng AJAX (RESTful API &amp; GraphQL)</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <select id="apiModeSelect" class="form-select form-select-sm" style="width: auto;">
+                    <option value="graphql" selected>Chế độ: GraphQL (/graphql)</option>
+                    <option value="rest">Chế độ: RESTful API (/api/account)</option>
+                </select>
+                <button class="btn btn-success btn-sm" onclick="showCreateAccountModal()">
+                    <i class="fa-solid fa-user-plus me-1"></i>Thêm Account
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-2 mb-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <input type="text" id="searchKeyword" class="form-control" placeholder="Tìm theo họ tên hoặc email...">
+                        <button class="btn btn-primary" type="button" onclick="loadAccounts(0)">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i>Tìm kiếm
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select id="pageSizeSelect" class="form-select" onchange="loadAccounts(0)">
+                        <option value="5" selected>5 dòng / trang</option>
+                        <option value="10">10 dòng / trang</option>
+                        <option value="20">20 dòng / trang</option>
+                    </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small" id="accountTotalInfo"></div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-dark">
+                    <tr>
+                        <th style="width: 70px;">ID</th>
+                        <th style="width: 80px;">Avatar</th>
+                        <th>Họ tên</th>
+                        <th>Email</th>
+                        <th>Địa chỉ</th>
+                        <th style="width: 140px;" class="text-center">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody id="accountTableBody"></tbody>
+                </table>
+            </div>
+
+            <nav>
+                <ul class="pagination justify-content-center mb-0" id="accountPagination"></ul>
+            </nav>
+        </div>
+    </div>
+
+    <div class="modal fade" id="createAccountModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="addAccountForm" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Thêm Account mới</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Họ tên <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="new_fullName" name="fullName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control" id="new_email" name="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mật khẩu <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="new_password" name="password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Địa chỉ</label>
+                            <input type="text" class="form-control" id="new_address" name="address">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Upload Avatar (RESTful)</label>
+                            <input type="file" class="form-control" id="new_imageFile" name="imageFile" accept="image/*">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hoặc Avatar URL</label>
+                            <input type="text" class="form-control" id="new_images" name="images" placeholder="https://...">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-primary">Lưu Account</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="updateAccountModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="updateAccountForm" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Cập nhật Account</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="edit_id" name="id">
+                        <div class="mb-3">
+                            <label class="form-label">Họ tên <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="edit_fullName" name="fullName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control" id="edit_email" name="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mật khẩu mới (để trống nếu không đổi)</label>
+                            <input type="password" class="form-control" id="edit_password" name="password">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Địa chỉ</label>
+                            <input type="text" class="form-control" id="edit_address" name="address">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Upload Avatar mới</label>
+                            <input type="file" class="form-control" id="edit_imageFile" name="imageFile" accept="image/*">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hoặc Avatar URL</label>
+                            <input type="text" class="form-control" id="edit_images" name="images">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-warning">Cập nhật</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script>
+        let currentPage = 0;
+        let accountCache = {};
+
+        function resolveImg(img) {
+            if (!img) return 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+            if (img.startsWith('http://') || img.startsWith('https://')) return img;
+            return contextPath + img;
+        }
+
+        function loadAccounts(page) {
+            currentPage = page;
+            const keyword = $('#searchKeyword').val().trim();
+            const size = parseInt($('#pageSizeSelect').val(), 10);
+            const mode = $('#apiModeSelect').val();
+
+            if (mode === 'graphql') {
+                const query = `
+                    query($keyword: String, $page: Int, $size: Int) {
+                        searchAccounts(keyword: $keyword, page: $page, size: $size) {
+                            content { id email fullName images address }
+                            totalPages
+                            totalElements
+                            currentPage
+                        }
+                    }
+                `;
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: query, variables: { keyword: keyword, page: page, size: size } }),
+                    success: function (res) {
+                        if (res.errors) { alert(res.errors[0].message); return; }
+                        renderAccountTable(res.data.searchAccounts);
+                    }
+                });
+            } else {
+                $.getJSON(contextPath + '/api/account/search', {
+                    keyword: keyword,
+                    page: page,
+                    size: size
+                }, function (res) {
+                    const data = res.body;
+                    renderAccountTable({
+                        content: data.content,
+                        totalPages: data.totalPages,
+                        totalElements: data.totalElements,
+                        currentPage: data.number
+                    });
+                });
+            }
+        }
+
+        function renderAccountTable(pageData) {
+            const $tbody = $('#accountTableBody');
+            const items = pageData.content || [];
+            accountCache = {};
+            $('#accountTotalInfo').text(`Tổng: ${pageData.totalElements} tài khoản`);
+
+            if (items.length === 0) {
+                $tbody.html('<tr><td colspan="6" class="text-center text-muted py-4">Không tìm thấy tài khoản nào.</td></tr>');
+            } else {
+                $tbody.html(items.map(a => {
+                    accountCache[a.id] = a;
+                    return `
+                        <tr>
+                            <td>${a.id}</td>
+                            <td><img src="${resolveImg(a.images)}" class="thumb-img" alt="avatar"></td>
+                            <td class="fw-semibold">${a.fullName}</td>
+                            <td>${a.email}</td>
+                            <td>${a.address || ''}</td>
+                            <td class="text-center">
+                                <button class="btn btn-outline-warning btn-sm me-1" onclick="showEditAccountModal(${a.id})">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" onclick="deleteAccount(${a.id})">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join(''));
+            }
+            renderPagination(pageData.totalPages, pageData.currentPage);
+        }
+
+        function renderPagination(totalPages, activePage) {
+            const $pg = $('#accountPagination');
+            if (totalPages <= 1) { $pg.empty(); return; }
+            let html = `<li class="page-item ${activePage === 0 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadAccounts(${activePage - 1}); return false;">&laquo;</a>
+            </li>`;
+            for (let i = 0; i < totalPages; i++) {
+                html += `<li class="page-item ${i === activePage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="loadAccounts(${i}); return false;">${i + 1}</a>
+                </li>`;
+            }
+            html += `<li class="page-item ${activePage >= totalPages - 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="loadAccounts(${activePage + 1}); return false;">&raquo;</a>
+            </li>`;
+            $pg.html(html);
+        }
+
+        function showCreateAccountModal() {
+            $('#addAccountForm')[0].reset();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('createAccountModal')).show();
+        }
+
+        function showEditAccountModal(id) {
+            const a = accountCache[id];
+            if (!a) return;
+            $('#updateAccountForm')[0].reset();
+            $('#edit_id').val(a.id);
+            $('#edit_fullName').val(a.fullName);
+            $('#edit_email').val(a.email);
+            $('#edit_address').val(a.address || '');
+            $('#edit_images').val(a.images || '');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('updateAccountModal')).show();
+        }
+
+        $('#addAccountForm').submit(function (e) {
+            e.preventDefault();
+            const mode = $('#apiModeSelect').val();
+            if (mode === 'graphql') {
+                const mutation = `
+                    mutation($input: AccountInput!) {
+                        createAccount(input: $input) { id fullName email }
+                    }
+                `;
+                const input = {
+                    fullName: $('#new_fullName').val().trim(),
+                    email: $('#new_email').val().trim(),
+                    password: $('#new_password').val(),
+                    address: $('#new_address').val().trim(),
+                    images: $('#new_images').val().trim() || null
+                };
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { input: input } }),
+                    success: function (res) {
+                        if (res.errors) { alert(res.errors[0].message); return; }
+                        bootstrap.Modal.getInstance(document.getElementById('createAccountModal')).hide();
+                        loadAccounts(0);
+                    }
+                });
+            } else {
+                const formData = new FormData(this);
+                $.ajax({
+                    url: contextPath + '/api/account/addAccount',
+                    type: 'POST',
+                    data: formData,
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    success: function () {
+                        bootstrap.Modal.getInstance(document.getElementById('createAccountModal')).hide();
+                        loadAccounts(0);
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi thêm Account');
+                    }
+                });
+            }
+        });
+
+        $('#updateAccountForm').submit(function (e) {
+            e.preventDefault();
+            const mode = $('#apiModeSelect').val();
+            const id = $('#edit_id').val();
+            if (mode === 'graphql') {
+                const mutation = `
+                    mutation($id: ID!, $input: AccountInput!) {
+                        updateAccount(id: $id, input: $input) { id fullName email }
+                    }
+                `;
+                const input = {
+                    fullName: $('#edit_fullName').val().trim(),
+                    email: $('#edit_email').val().trim(),
+                    password: $('#edit_password').val() || null,
+                    address: $('#edit_address').val().trim(),
+                    images: $('#edit_images').val().trim() || null
+                };
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { id: id, input: input } }),
+                    success: function (res) {
+                        if (res.errors) { alert(res.errors[0].message); return; }
+                        bootstrap.Modal.getInstance(document.getElementById('updateAccountModal')).hide();
+                        loadAccounts(currentPage);
+                    }
+                });
+            } else {
+                const formData = new FormData(this);
+                $.ajax({
+                    url: contextPath + '/api/account/updateAccount',
+                    type: 'PUT',
+                    data: formData,
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    success: function () {
+                        bootstrap.Modal.getInstance(document.getElementById('updateAccountModal')).hide();
+                        loadAccounts(currentPage);
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi cập nhật Account');
+                    }
+                });
+            }
+        });
+
+        function deleteAccount(id) {
+            if (!confirm('Bạn có chắc chắn muốn xóa Account ID ' + id + '?')) return;
+            const mode = $('#apiModeSelect').val();
+            if (mode === 'graphql') {
+                const mutation = `mutation($id: ID!) { deleteAccountById(id: $id) }`;
+                $.ajax({
+                    url: contextPath + '/graphql',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ query: mutation, variables: { id: id } }),
+                    success: function () { loadAccounts(currentPage); }
+                });
+            } else {
+                $.ajax({
+                    url: contextPath + '/api/account/deleteAccount?id=' + id,
+                    type: 'DELETE',
+                    success: function () { loadAccounts(currentPage); },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON ? xhr.responseJSON.message : 'Lỗi xóa Account');
+                    }
+                });
+            }
+        }
+
+        $(document).ready(function () {
+            $('#apiModeSelect').change(function () { loadAccounts(0); });
+            $('#searchKeyword').keypress(function (e) {
+                if (e.which === 13) loadAccounts(0);
+            });
+            loadAccounts(0);
+        });
+    </script>
+</th:block>
+</body>
+</html>

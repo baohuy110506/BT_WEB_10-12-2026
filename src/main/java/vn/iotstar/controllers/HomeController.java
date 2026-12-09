@@ -20,4 +20,9 @@ public class HomeController {
     public String products() {
         return "admin/products";
     }
+
+    @GetMapping("/admin/accounts")
+    public String accounts() {
+        return "admin/accounts";
+    }
 }
