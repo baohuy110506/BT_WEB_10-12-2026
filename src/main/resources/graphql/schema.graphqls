@@ -50,6 +50,21 @@ type AccountPage {
     pageSize: Int!
 }
 
+type CategoryStat {
+    categoryId: ID!
+    categoryName: String!
+    productCount: Int!
+    totalStock: Int!
+}
+
+type DashboardStats {
+    totalCategories: Int!
+    totalProducts: Int!
+    totalAccounts: Int!
+    totalStock: Int!
+    categoryStats: [CategoryStat]!
+}
+
 input CategoryInput {
     categoryName: String!
     icon: String
@@ -89,6 +104,8 @@ type Query {
     accountById(id: ID!): Account
     accountsByFullName(fullName: String!): [Account]
     searchAccounts(keyword: String, page: Int, size: Int): AccountPage
+
+    dashboardStats: DashboardStats
 }
 
 type Mutation {

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Thống kê kho hàng - GraphQL AJAX</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold text-primary mb-0">
+                <i class="fa-solid fa-chart-pie me-2"></i>Thống kê tổng quan (GraphQL AJAX)
+            </h3>
+            <small class="text-muted">Tổng hợp số lượng Category, Product, Account và tồn kho qua 1 GraphQL query duy nhất.</small>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" onclick="loadDashboardStats()">
+            <i class="fa-solid fa-rotate me-1"></i>Làm mới
+        </button>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng Category</div>
+                    <div class="fs-3 fw-bold text-primary" id="statTotalCategories">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng Product</div>
+                    <div class="fs-3 fw-bold text-success" id="statTotalProducts">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng Tồn Kho</div>
+                    <div class="fs-3 fw-bold text-warning" id="statTotalStock">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-start border-4 border-info">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng Account</div>
+                    <div class="fs-3 fw-bold text-info" id="statTotalAccounts">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">
+            <i class="fa-solid fa-table-list text-primary me-2"></i>Phân bổ sản phẩm &amp; tồn kho theo Category
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle mb-0">
+                    <thead class="table-dark">
+                    <tr>
+                        <th style="width: 80px;">ID</th>
+                        <th>Tên Category</th>
+                        <th class="text-center" style="width: 140px;">Số sản phẩm</th>
+                        <th class="text-center" style="width: 140px;">Tổng tồn kho</th>
+                        <th>Tỷ lệ sản phẩm</th>
+                    </tr>
+                    </thead>
+                    <tbody id="categoryStatsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script>
+        function loadDashboardStats() {
+            const query = `
+                query {
+                    dashboardStats {
+                        totalCategories
+                        totalProducts
+                        totalAccounts
+                        totalStock
+                        categoryStats {
+                            categoryId
+                            categoryName
+                            productCount
+                            totalStock
+                        }
+                    }
+                }
+            `;
+            $.ajax({
+                url: contextPath + '/graphql',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ query: query }),
+                success: function (res) {
+                    if (res.errors) {
+                        alert(res.errors[0].message);
+                        return;
+                    }
+                    const s = res.data.dashboardStats;
+                    $('#statTotalCategories').text(s.totalCategories);
+                    $('#statTotalProducts').text(s.totalProducts);
+                    $('#statTotalStock').text(s.totalStock);
+                    $('#statTotalAccounts').text(s.totalAccounts);
+
+                    const totalProd = s.totalProducts || 1;
+                    const rows = (s.categoryStats || []).map(c => {
+                        const pct = Math.round((c.productCount * 100) / totalProd);
+                        return `
+                            <tr>
+                                <td>${c.categoryId}</td>
+                                <td class="fw-semibold">${c.categoryName}</td>
+                                <td class="text-center"><span class="badge bg-primary">${c.productCount}</span></td>
+                                <td class="text-center"><span class="badge bg-success">${c.totalStock}</span></td>
+                                <td>
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar bg-info text-dark fw-semibold" style="width: ${pct}%">${pct}%</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                    $('#categoryStatsBody').html(rows || '<tr><td colspan="5" class="text-center text-muted">Không có dữ liệu.</td></tr>');
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            loadDashboardStats();
+        });
+    </script>
+</th:block>
+</body>
+</html>

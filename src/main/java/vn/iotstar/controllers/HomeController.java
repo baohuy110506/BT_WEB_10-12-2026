@@ -25,4 +25,9 @@ public class HomeController {
     public String accounts() {
         return "admin/accounts";
     }
+
+    @GetMapping("/admin/dashboard")
+    public String dashboard() {
+        return "admin/dashboard";
+    }
 }
