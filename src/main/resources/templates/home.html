@@ -21,6 +21,10 @@
                 <button class="btn btn-outline-primary btn-sm" onclick="loadProductsOrderByPriceAsc()">
                     <i class="fa-solid fa-arrow-up-1-9 me-1"></i>Giá thấp đến cao
                 </button>
+                <button class="btn btn-warning btn-sm position-relative" onclick="openCartModal()">
+                    <i class="fa-solid fa-cart-shopping me-1"></i>Giỏ hàng
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="cartBadgeCount">0</span>
+                </button>
                 <a th:href="@{/admin/products}" class="btn btn-primary btn-sm">
                     <i class="fa-solid fa-sliders me-1"></i>Quản lý Product
                 </a>
@@ -51,10 +55,54 @@
             <p class="mt-2 mb-0">Đang tải dữ liệu từ GraphQL...</p>
         </div>
     </div>
+
+    <div class="modal fade" id="productDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="detailTitle">Chi tiết sản phẩm</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="detailBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <button type="button" class="btn btn-success" id="detailAddToCartBtn">
+                        <i class="fa-solid fa-cart-plus me-1"></i>Thêm vào giỏ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="cartModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">
+                        <i class="fa-solid fa-cart-shopping text-warning me-2"></i>Giỏ hàng của bạn
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="cartItemsContainer"></div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                    <div class="fw-bold fs-5 text-danger" id="cartTotalText">Tổng: 0 ₫</div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearCart()">Xóa giỏ</button>
+                        <button type="button" class="btn btn-success" onclick="checkoutCart()">Đặt hàng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <th:block layout:fragment="scripts">
     <script>
+        let homeProductMap = {};
+        let currentDetailProduct = null;
+
         function formatCurrency(value) {
             return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value || 0);
         }
@@ -63,6 +111,136 @@
             if (!img) return 'https://placehold.co/300x200?text=No+Image';
             if (img.startsWith('http://') || img.startsWith('https://')) return img;
             return contextPath + img;
+        }
+
+        function getCart() {
+            try {
+                return JSON.parse(localStorage.getItem('btweb_cart') || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveCart(cart) {
+            localStorage.setItem('btweb_cart', JSON.stringify(cart));
+            updateCartBadge();
+        }
+
+        function updateCartBadge() {
+            const cart = getCart();
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            $('#cartBadgeCount').text(totalQty);
+        }
+
+        function addToCart(productId) {
+            const p = homeProductMap[productId] || currentDetailProduct;
+            if (!p) return;
+            const cart = getCart();
+            const existing = cart.find(i => String(i.productId) === String(p.productId));
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({
+                    productId: p.productId,
+                    productName: p.productName,
+                    unitPrice: p.unitPrice,
+                    images: p.images,
+                    qty: 1
+                });
+            }
+            saveCart(cart);
+        }
+
+        function openCartModal() {
+            renderCartItems();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('cartModal')).show();
+        }
+
+        function renderCartItems() {
+            const cart = getCart();
+            const $container = $('#cartItemsContainer');
+            if (cart.length === 0) {
+                $container.html('<div class="alert alert-info mb-0 text-center">Giỏ hàng đang trống.</div>');
+                $('#cartTotalText').text('Tổng: ' + formatCurrency(0));
+                return;
+            }
+            let total = 0;
+            const rows = cart.map((item, idx) => {
+                const sub = item.unitPrice * item.qty;
+                total += sub;
+                return `
+                    <tr>
+                        <td><img src="${resolveImage(item.images)}" class="thumb-img" alt="img"></td>
+                        <td class="fw-semibold">${item.productName}</td>
+                        <td class="text-end">${formatCurrency(item.unitPrice)}</td>
+                        <td class="text-center" style="width: 130px;">
+                            <div class="input-group input-group-sm">
+                                <button class="btn btn-outline-secondary" onclick="changeCartQty(${idx}, -1)">-</button>
+                                <input type="text" class="form-control text-center" value="${item.qty}" readonly>
+                                <button class="btn btn-outline-secondary" onclick="changeCartQty(${idx}, 1)">+</button>
+                            </div>
+                        </td>
+                        <td class="text-end fw-bold text-danger">${formatCurrency(sub)}</td>
+                        <td class="text-center">
+                            <button class="btn btn-outline-danger btn-sm" onclick="removeCartItem(${idx})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            $container.html(`
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Ảnh</th>
+                                <th>Sản phẩm</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-center">SL</th>
+                                <th class="text-end">Thành tiền</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            `);
+            $('#cartTotalText').text('Tổng: ' + formatCurrency(total));
+        }
+
+        function changeCartQty(index, delta) {
+            const cart = getCart();
+            if (!cart[index]) return;
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            saveCart(cart);
+            renderCartItems();
+        }
+
+        function removeCartItem(index) {
+            const cart = getCart();
+            cart.splice(index, 1);
+            saveCart(cart);
+            renderCartItems();
+        }
+
+        function clearCart() {
+            saveCart([]);
+            renderCartItems();
+        }
+
+        function checkoutCart() {
+            const cart = getCart();
+            if (cart.length === 0) {
+                alert('Giỏ hàng đang trống!');
+                return;
+            }
+            alert('Đặt hàng thành công ' + cart.reduce((s, i) => s + i.qty, 0) + ' sản phẩm!');
+            clearCart();
+            bootstrap.Modal.getInstance(document.getElementById('cartModal')).hide();
         }
 
         function callGraphQL(query, variables, onSuccess) {
@@ -86,33 +264,82 @@
             });
         }
 
+        function openProductDetail(productId) {
+            const query = `
+                query($id: ID!) {
+                    productById(id: $id) {
+                        productId productName unitPrice discount quantity images description status
+                        category { categoryId categoryName }
+                    }
+                }
+            `;
+            callGraphQL(query, { id: productId }, function (data) {
+                const p = data.productById;
+                if (!p) return;
+                currentDetailProduct = p;
+                $('#detailTitle').text(p.productName);
+                $('#detailBody').html(`
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-5 text-center">
+                            <img src="${resolveImage(p.images)}" class="img-fluid rounded border p-2" style="max-height: 220px;" alt="${p.productName}">
+                        </div>
+                        <div class="col-md-7">
+                            <span class="badge bg-secondary mb-2">${p.category ? p.category.categoryName : 'N/A'}</span>
+                            ${p.discount > 0 ? `<span class="badge bg-danger ms-1 mb-2">-${p.discount}%</span>` : ''}
+                            <h5 class="fw-bold">${p.productName}</h5>
+                            <p class="text-danger fw-bold fs-4 mb-2">${formatCurrency(p.unitPrice)}</p>
+                            <p class="mb-2"><strong>Số lượng còn:</strong> ${p.quantity}</p>
+                            <p class="text-muted mb-0">${p.description || 'Không có mô tả.'}</p>
+                        </div>
+                    </div>
+                `);
+                $('#detailAddToCartBtn').off('click').on('click', function () {
+                    addToCart(p.productId);
+                    bootstrap.Modal.getInstance(document.getElementById('productDetailModal')).hide();
+                });
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('productDetailModal')).show();
+            });
+        }
+
         function renderProducts(products) {
             const $grid = $('#homeProductGrid');
+            homeProductMap = {};
             if (!products || products.length === 0) {
                 $grid.html('<div class="col-12"><div class="alert alert-warning text-center">Không có sản phẩm nào phù hợp.</div></div>');
                 return;
             }
-            const html = products.map(p => `
-                <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                    <div class="card h-100 product-card shadow-sm">
-                        <div class="card-img-box">
-                            <img src="${resolveImage(p.images)}" alt="${p.productName}">
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <span class="badge bg-secondary">${p.category ? p.category.categoryName : 'N/A'}</span>
-                                ${p.discount > 0 ? `<span class="badge bg-danger">-${p.discount}%</span>` : ''}
+            const html = products.map(p => {
+                homeProductMap[p.productId] = p;
+                return `
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                        <div class="card h-100 product-card shadow-sm">
+                            <div class="card-img-box" style="cursor:pointer" onclick="openProductDetail(${p.productId})">
+                                <img src="${resolveImage(p.images)}" alt="${p.productName}">
                             </div>
-                            <h6 class="card-title fw-bold mb-1">${p.productName}</h6>
-                            <p class="card-text text-muted small flex-grow-1">${p.description || ''}</p>
-                            <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
-                                <span class="text-danger fw-bold fs-6">${formatCurrency(p.unitPrice)}</span>
-                                <span class="text-muted small">SL: ${p.quantity}</span>
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge bg-secondary">${p.category ? p.category.categoryName : 'N/A'}</span>
+                                    ${p.discount > 0 ? `<span class="badge bg-danger">-${p.discount}%</span>` : ''}
+                                </div>
+                                <h6 class="card-title fw-bold mb-1" style="cursor:pointer" onclick="openProductDetail(${p.productId})">${p.productName}</h6>
+                                <p class="card-text text-muted small flex-grow-1">${p.description || ''}</p>
+                                <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
+                                    <span class="text-danger fw-bold fs-6">${formatCurrency(p.unitPrice)}</span>
+                                    <span class="text-muted small">SL: ${p.quantity}</span>
+                                </div>
+                                <div class="mt-2 d-flex gap-2">
+                                    <button class="btn btn-outline-primary btn-sm flex-grow-1" onclick="openProductDetail(${p.productId})">
+                                        <i class="fa-solid fa-eye me-1"></i>Chi tiết
+                                    </button>
+                                    <button class="btn btn-success btn-sm" onclick="addToCart(${p.productId})">
+                                        <i class="fa-solid fa-cart-plus"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
             $grid.html(html);
         }
 
@@ -199,6 +426,7 @@
         }
 
         $(document).ready(function () {
+            updateCartBadge();
             loadCategoriesForHome();
             loadProductsOrderByPriceAsc();
         });
